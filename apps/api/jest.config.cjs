@@ -2,9 +2,16 @@
 module.exports = {
   moduleFileExtensions: ['js', 'json', 'ts'],
   rootDir: '.',
-  testRegex: '.*\\.spec\\.ts$',
+  testRegex: '.*\.spec\.ts$',
   transform: {
-    '^.+\\.(t|j)s$': 'ts-jest'
+    '^.+\.(t|j)s$': [
+      'ts-jest',
+      {
+        diagnostics: {
+          ignoreCodes: [151002]
+        }
+      }
+    ]
   },
   testEnvironment: 'node'
 };
