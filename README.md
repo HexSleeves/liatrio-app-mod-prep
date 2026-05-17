@@ -42,9 +42,9 @@ Run in `apps/api` or with `pnpm --filter @repo/api <script>`:
 
 ## Local database with Docker Compose
 1. Start full stack (Postgres + API + web): `docker compose up --build`
-2. Or start only Postgres: `docker compose up -d postgres`
+2. Or start only PostgreSQL: `docker compose up -d postgres`
 3. If running apps outside Docker, apply migrations: `pnpm --filter @repo/api db:migrate`
-4. Stop stack: `docker compose down`
+4. Stop the stack: `docker compose down`
 
 ## Environment variables
 - `API_PORT=3000`
