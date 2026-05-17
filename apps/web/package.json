@@ -4,12 +4,12 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite --host --port ${WEB_PORT:-5173}",
+    "dev": "vite --host",
     "build": "vite build",
-    "preview": "vite preview --host --port ${WEB_PORT:-5173}",
+    "preview": "vite preview --host",
     "test": "echo 'no frontend tests configured yet'",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "lint": "eslint src --ext .ts,.tsx",
+    "lint": "eslint src",
     "format": "prettier --check .",
     "clean": "rm -rf dist"
   },

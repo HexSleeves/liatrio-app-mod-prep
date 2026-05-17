@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { HealthResponse } from '@repo/shared';
+import type { ApiError, HealthResponse } from '@repo/shared';
 import { fetchHealth } from './lib/api';
 import { useAppStore } from './stores/app-store';
 
@@ -9,7 +9,7 @@ export default function App() {
   const { counter, increment, decrement } = useAppStore();
 
   useEffect(() => {
-    fetchHealth().then(setHealth).catch((err: { message?: string }) => setError(err.message ?? 'Unknown error'));
+    fetchHealth().then(setHealth).catch((err: ApiError) => setError(err.message));
   }, []);
 
   return (
