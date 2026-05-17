@@ -1,17 +1,19 @@
+const DEFAULT_PORT = 3000;
+const DEFAULT_CORS_ORIGIN = 'http://localhost:5173';
+const DEFAULT_DATABASE_URL = 'postgresql://postgres:postgres@localhost:5432/app';
+
 export default () => {
-  // Parse and validate API_PORT (must be between 1-65535)
   const portEnv = process.env.API_PORT;
-  let port = 3000;
+  let port = DEFAULT_PORT;
   if (portEnv) {
     const parsed = Number(portEnv);
-    if (!isNaN(parsed) && Number.isInteger(parsed) && parsed >= 1 && parsed <= 65535) {
+    if (!Number.isNaN(parsed) && Number.isInteger(parsed) && parsed >= 1 && parsed <= 65535) {
       port = parsed;
     }
   }
 
-  // Validate CORS_ORIGIN (must be non-empty and valid URL)
   const corsEnv = process.env.CORS_ORIGIN;
-  let corsOrigin = 'http://localhost:5173';
+  let corsOrigin = DEFAULT_CORS_ORIGIN;
   if (corsEnv && corsEnv.trim()) {
     try {
       new URL(corsEnv);
@@ -21,8 +23,11 @@ export default () => {
     }
   }
 
+  const databaseUrl = process.env.DATABASE_URL?.trim() || DEFAULT_DATABASE_URL;
+
   return {
     port,
-    corsOrigin
+    corsOrigin,
+    databaseUrl
   };
 };

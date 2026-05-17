@@ -8,14 +8,16 @@ A generalized Turborepo monorepo for modern full-stack TypeScript development.
 - React + Vite frontend (`apps/web`)
 - Tailwind CSS v4 with `@tailwindcss/vite`
 - Zustand state management
+- Drizzle ORM + PostgreSQL
 - Shared workspace package for cross-app types (`@repo/shared`)
 
 ## Repository structure
-- `apps/api`: NestJS backend with health endpoint and validation/CORS/config bootstrapping
+- `apps/api`: NestJS backend with health endpoint, Drizzle database module, and config bootstrapping
 - `apps/web`: React/Vite frontend with Tailwind and Zustand sample state
 - `packages/shared`: Shared API contracts and lightweight types
 - `packages/tsconfig`: Shared TypeScript base configs
 - `packages/eslint-config`: Reserved workspace for shared linting extensions
+- `docker-compose.yml`: Local PostgreSQL service for API and migrations
 
 ## Setup
 1. `corepack enable`
@@ -32,14 +34,24 @@ A generalized Turborepo monorepo for modern full-stack TypeScript development.
 - `pnpm check`: lint + typecheck + test + build
 - `pnpm clean`: clean artifacts
 
+## API database commands
+Run in `apps/api` or with `pnpm --filter @repo/api <script>`:
+- `db:generate`: generate SQL migration files from Drizzle schema
+- `db:migrate`: apply generated migrations to PostgreSQL
+- `db:studio`: open Drizzle Studio against configured database
+
+## Local database with Docker Compose
+1. Start PostgreSQL: `docker compose up -d`
+2. Apply migrations: `pnpm --filter @repo/api db:migrate`
+3. Run the stack: `pnpm dev`
+4. Stop database: `docker compose down`
+
 ## Environment variables
 - `API_PORT=3000`
 - `WEB_PORT=5173`
 - `VITE_API_BASE_URL=http://localhost:3000`
 - `CORS_ORIGIN=http://localhost:5173`
-
-## Running API + web together
-From repo root, run `pnpm dev`. Turbo runs both workspaces concurrently.
+- `DATABASE_URL=postgresql://postgres:postgres@localhost:5432/app`
 
 ## Turbo usage
 Root scripts delegate to Turbo tasks (`dev`, `build`, `lint`, `test`, `typecheck`, `format`, `clean`).
@@ -52,5 +64,6 @@ Root scripts delegate to Turbo tasks (`dev`, `build`, `lint`, `test`, `typecheck
 
 ## Troubleshooting
 - Run `pnpm clean && pnpm install` for dependency drift.
-- Confirm env values if frontend cannot reach API.
+- Confirm env values if frontend cannot reach API or database.
+- Ensure Docker is running before starting local PostgreSQL.
 - Ensure Node 20+ and Corepack-enabled pnpm.

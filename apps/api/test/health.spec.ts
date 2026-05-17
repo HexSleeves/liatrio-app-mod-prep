@@ -1,13 +1,23 @@
-import { Test } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
 import request from 'supertest';
-import { AppModule } from '../src/app.module';
+import { HealthController } from '../src/health/health.controller';
+import { DatabaseService } from '../src/database/database.service';
 
 describe('Health (e2e)', () => {
   let app: INestApplication;
 
   beforeAll(async () => {
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    const moduleRef = await Test.createTestingModule({
+      controllers: [HealthController],
+      providers: [
+        {
+          provide: DatabaseService,
+          useValue: { ping: jest.fn().mockResolvedValue(true) }
+        }
+      ]
+    }).compile();
+
     app = moduleRef.createNestApplication();
     await app.init();
   });
