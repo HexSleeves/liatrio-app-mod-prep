@@ -1,118 +1,46 @@
 # AGENTS.md
 
-Instructions for AI coding agents working in this repository.
+## Monorepo conventions
 
-## Primary goal
-
-This repo exists to practice timed Liatrio-style application modernization exercises.
-
-Optimize for:
-
-1. A working MVP.
-2. Clear domain model.
-3. Readable TypeScript.
-4. Testable service logic.
-5. Explicit trade-offs.
-6. A strong presentation narrative.
-
-## Workflow
-
-Use this loop for every exercise:
-
-```text
-Spec → Tasks → Build → Verify → Explain
-```
-
-### 1. Spec
-
-Before coding, create or update a short implementation spec:
-
-- Problem statement
-- MVP scope
-- Assumptions
-- API endpoints
-- Data model
-- Business rules
-- Deferred work
-
-### 2. Tasks
-
-Break the work into small tasks that can fit in a one-hour exercise:
-
-- Types and state model
-- Service methods
-- HTTP routes
-- Validation
-- Error handling
-- Tests
-- README/curl proof
-
-### 3. Build
-
-Build in thin vertical slices:
-
-1. Health check.
-2. Create/list resource.
-3. Get/update/delete resource.
-4. Domain-specific action.
-5. Conflict handling.
-6. Tests and docs.
-
-### 4. Verify
-
-Run:
-
-```bash
-npm run check
-```
-
-If time is limited, manually verify with curl and document any unverified areas.
-
-### 5. Explain
-
-Record trade-offs and next steps in docs or PR notes.
+- Keep this repository a generalized monorepo scaffold, not an interview domain exercise.
+- Use Turborepo task orchestration from root scripts.
+- Prefer workspace dependencies (`workspace:*`) for internal packages.
 
 ## Coding standards
 
-- Use strict TypeScript.
-- Keep route/controller logic thin.
-- Put business rules in the service layer.
-- Keep in-memory state encapsulated.
-- Prefer explicit domain errors over generic thrown strings.
-- Validate input at the HTTP boundary.
-- Use appropriate HTTP status codes.
-- Avoid persistence, auth, queues, or cloud services unless required.
+- TypeScript strict mode is required.
+- Keep backend controllers thin and place logic in services/modules.
+- Keep frontend state in focused stores/hooks.
+- Reuse shared contracts from `@repo/shared`.
 
-## Error handling guidance
+## Backend feature guidelines
 
-Use these status codes:
+- Add modules under `apps/api/src/<feature>`.
+- Expose typed DTOs and validate at request boundaries.
+- Keep config and environment handling centralized.
 
-| Scenario | Status |
-| --- | --- |
-| Created | `201` |
-| Success | `200` |
-| Deleted | `204` |
-| Bad input | `400` |
-| Missing resource | `404` |
-| State conflict | `409` |
-| Unexpected error | `500` |
+## Frontend feature guidelines
 
-## AI usage rules
+- Add reusable UI in `apps/web/src/components`.
+- Place API calls in `apps/web/src/lib`.
+- Place global/client state in `apps/web/src/stores`.
 
-AI may help with:
+## Shared types guidelines
 
-- Requirement clarification
-- Edge-case discovery
-- Boilerplate generation
-- Test generation
-- README/curl examples
-- Presentation preparation
+- Add cross-app types to `packages/shared/src`.
+- Export all shared contracts via `packages/shared/src/index.ts`.
 
-AI should not silently own:
+## Verification required before committing
 
-- Architecture decisions
-- Business rule interpretation
-- Error semantics
-- Final verification
+Run from repo root:
+1. `pnpm install`
+2. `pnpm typecheck` (or run individually during development)
+3. `pnpm lint` (or run individually during development)
+4. `pnpm test` (or run individually during development)
+5. `pnpm build` (or run individually during development)
+6. `pnpm check` (runs steps 2-5 sequentially as final verification before committing)
 
-When using AI, prefer small prompts with concrete context. Review generated code before committing.
+## Guardrails
+
+- Do not reintroduce desk-seating/problem-specific implementation code.
+- Keep docs and scripts aligned with current monorepo behavior.

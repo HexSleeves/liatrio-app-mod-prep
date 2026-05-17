@@ -1,179 +1,56 @@
-# Liatrio App Modernization Exercise Prep
+# liatrio-app-mod-prep
 
-A TypeScript API scaffold for practicing timed application-modernization coding exercises.
+A generalized Turborepo monorepo for modern full-stack TypeScript development.
 
-The project is intentionally small and interview-oriented. It demonstrates:
+## Tech stack
+- Turborepo + pnpm workspaces
+- NestJS API (`apps/api`)
+- React + Vite frontend (`apps/web`)
+- Tailwind CSS v4 with `@tailwindcss/vite`
+- Zustand state management
+- Shared workspace package for cross-app types (`@repo/shared`)
 
-- RESTful API design
-- In-memory data modeling
-- CRUD operations
-- Domain-specific state transitions
-- Validation and error handling
-- Service/controller separation
-- Testable business logic
-- AI-native/spec-driven workflow documentation
-
-## Practice Domain
-
-The included practice exercise manages desk seating in an office building.
-
-Core capabilities:
-
-- Track desks by floor, room, type, and status.
-- List available desks.
-- Check employees into desks.
-- Check employees out of desks.
-- Prevent double-booking.
-- Search employees by name.
-
-## Tech Stack
-
-- Node.js 20+
-- TypeScript
-- Express
-- Zod
-- Vitest
-- Supertest
+## Repository structure
+- `apps/api`: NestJS backend with health endpoint and validation/CORS/config bootstrapping
+- `apps/web`: React/Vite frontend with Tailwind and Zustand sample state
+- `packages/shared`: Shared API contracts and lightweight types
+- `packages/tsconfig`: Shared TypeScript base configs
+- `packages/eslint-config`: Reserved workspace for shared linting extensions
 
 ## Setup
+1. `corepack enable`
+2. `pnpm install`
+3. Copy `.env.example` to `.env` and adjust values as needed.
 
-```bash
-npm install
-```
+## Development commands
+- `pnpm dev`: run all workspace dev scripts via Turbo
+- `pnpm build`: build all apps/packages
+- `pnpm lint`: lint all apps/packages
+- `pnpm typecheck`: TypeScript checks
+- `pnpm test`: test all apps/packages
+- `pnpm format`: Prettier checks
+- `pnpm check`: lint + typecheck + test + build
+- `pnpm clean`: clean artifacts
 
-## Run Locally
+## Environment variables
+- `API_PORT=3000`
+- `WEB_PORT=5173`
+- `VITE_API_BASE_URL=http://localhost:3000`
+- `CORS_ORIGIN=http://localhost:5173`
 
-```bash
-npm run dev
-```
+## Running API + web together
+From repo root, run `pnpm dev`. Turbo runs both workspaces concurrently.
 
-Default URL:
+## Turbo usage
+Root scripts delegate to Turbo tasks (`dev`, `build`, `lint`, `test`, `typecheck`, `format`, `clean`).
 
-```text
-http://localhost:3000
-```
+## Adding a new app/package
+1. Create `apps/<name>` or `packages/<name>`.
+2. Add workspace scripts (`build`, `lint`, `typecheck`, etc.).
+3. Ensure tsconfig extends `@repo/tsconfig/*` where applicable.
+4. Verify with `pnpm check`.
 
-Health check:
-
-```bash
-curl http://localhost:3000/health
-```
-
-## Test and Validate
-
-```bash
-npm test
-npm run typecheck
-npm run check
-```
-
-## Example API Flow
-
-Create a desk:
-
-```bash
-curl -X POST http://localhost:3000/desks \
-  -H "Content-Type: application/json" \
-  -d '{"floor":1,"room":"A101","type":"standard"}'
-```
-
-List available desks:
-
-```bash
-curl http://localhost:3000/desks/available
-```
-
-Check in an employee:
-
-```bash
-curl -X POST http://localhost:3000/desks/<desk-id>/check-in \
-  -H "Content-Type: application/json" \
-  -d '{"employeeId":"emp-1","employeeName":"Ada Lovelace"}'
-```
-
-Find an employee's desk:
-
-```bash
-curl http://localhost:3000/employees/emp-1/desk
-```
-
-Check out:
-
-```bash
-curl -X POST http://localhost:3000/desks/<desk-id>/check-out
-```
-
-## Endpoints
-
-| Method | Path | Purpose |
-| --- | --- | --- |
-| `GET` | `/health` | Health check |
-| `POST` | `/desks` | Create a desk |
-| `GET` | `/desks` | List desks with optional filters |
-| `GET` | `/desks/available` | List available desks |
-| `GET` | `/desks/:id` | Get a desk by ID |
-| `PATCH` | `/desks/:id` | Update desk metadata/status |
-| `DELETE` | `/desks/:id` | Delete an unoccupied desk |
-| `POST` | `/desks/:id/check-in` | Assign an employee to a desk |
-| `POST` | `/desks/:id/check-out` | Release an occupied desk |
-| `GET` | `/employees/:id/desk` | Find the desk assigned to an employee |
-| `GET` | `/employees/search?q=<name>` | Search known employees by name |
-
-## Design Notes
-
-The code separates HTTP concerns from business logic:
-
-```text
-src/
-├── domain/
-│   ├── errors.ts
-│   ├── seating.service.ts
-│   └── types.ts
-├── http/
-│   ├── app.ts
-│   └── schemas.ts
-└── main.ts
-```
-
-The service uses in-memory `Map` structures:
-
-- `desksById` for direct desk lookup.
-- `employeesById` for employee lookup/search.
-- `deskIdByEmployeeId` as a secondary index to prevent double-booking.
-
-## Production Extensions
-
-With more time, this could evolve into:
-
-- DynamoDB or Postgres persistence.
-- OpenAPI documentation.
-- AuthN/AuthZ.
-- Request logging and tracing.
-- Containerization.
-- Contract tests.
-- Optimistic locking or conditional writes.
-- CI release guardrails.
-
-## Interview Usage
-
-Use this repo to rehearse a 1-hour coding exercise:
-
-1. Read `docs/exercise-spec.md`.
-2. Start from a blank branch or delete the existing implementation.
-3. Build the smallest working API first.
-4. Run `npm run check`.
-5. Practice the walkthrough in `docs/presentation-script.md`.
-
-## AI-Native Workflow
-
-See:
-
-- `AGENTS.md`
-- `docs/ai-workflow.md`
-- `docs/prompts.md`
-
-The intended workflow is:
-
-```text
-Spec → Tasks → Build → Verify → Explain
-```
+## Troubleshooting
+- Run `pnpm clean && pnpm install` for dependency drift.
+- Confirm env values if frontend cannot reach API.
+- Ensure Node 20+ and Corepack-enabled pnpm.
