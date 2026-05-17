@@ -17,5 +17,35 @@ services:
       timeout: 5s
       retries: 10
 
+  api:
+    image: node:20-alpine
+    working_dir: /workspace
+    command: sh -c "corepack enable && pnpm install && pnpm --filter @repo/api db:migrate && pnpm --filter @repo/api dev"
+    volumes:
+      - ./:/workspace
+    environment:
+      API_PORT: 3000
+      CORS_ORIGIN: http://localhost:5173
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/app
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - '3000:3000'
+
+  web:
+    image: node:20-alpine
+    working_dir: /workspace
+    command: sh -c "corepack enable && pnpm install && pnpm --filter @repo/web dev -- --host 0.0.0.0"
+    volumes:
+      - ./:/workspace
+    environment:
+      WEB_PORT: 5173
+      VITE_API_BASE_URL: http://localhost:3000
+    depends_on:
+      - api
+    ports:
+      - '5173:5173'
+
 volumes:
   postgres-data:

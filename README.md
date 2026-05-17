@@ -41,10 +41,10 @@ Run in `apps/api` or with `pnpm --filter @repo/api <script>`:
 - `db:studio`: open Drizzle Studio against configured database
 
 ## Local database with Docker Compose
-1. Start PostgreSQL: `docker compose up -d`
-2. Apply migrations: `pnpm --filter @repo/api db:migrate`
-3. Run the stack: `pnpm dev`
-4. Stop database: `docker compose down`
+1. Start full stack (Postgres + API + web): `docker compose up --build`
+2. Or start only PostgreSQL: `docker compose up -d postgres`
+3. If running apps outside Docker, apply migrations: `pnpm --filter @repo/api db:migrate`
+4. Stop the stack: `docker compose down`
 
 ## Environment variables
 - `API_PORT=3000`
