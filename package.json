@@ -1,36 +1,23 @@
 {
   "name": "liatrio-app-mod-prep",
-  "version": "0.1.0",
   "private": true,
-  "type": "module",
-  "description": "Timed application-modernization interview practice API with spec-driven and AI-native workflow docs.",
+  "version": "1.0.0",
+  "packageManager": "pnpm@10.28.1",
   "scripts": {
-    "dev": "tsx watch src/main.ts",
-    "start": "node dist/main.js",
-    "build": "tsc -p tsconfig.build.json",
-    "typecheck": "tsc --noEmit",
-    "test": "vitest run",
-    "test:watch": "vitest",
-    "check": "npm run typecheck && npm test"
-  },
-  "dependencies": {
-    "cors": "^2.8.5",
-    "express": "^5.1.0",
-    "helmet": "^8.1.0",
-    "nanoid": "^5.1.5",
-    "zod": "^3.25.76"
+    "dev": "turbo dev",
+    "build": "turbo build",
+    "lint": "turbo lint",
+    "test": "turbo test",
+    "typecheck": "turbo typecheck",
+    "format": "turbo format",
+    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build",
+    "clean": "turbo clean"
   },
   "devDependencies": {
-    "@types/cors": "^2.8.17",
-    "@types/express": "^5.0.3",
-    "@types/node": "^22.15.21",
-    "@types/supertest": "^6.0.3",
-    "supertest": "^7.1.1",
-    "tsx": "^4.19.4",
-    "typescript": "^5.8.3",
-    "vitest": "^3.1.4"
-  },
-  "engines": {
-    "node": ">=20"
+    "turbo": "2.9.14",
+    "eslint": "9.39.1",
+    "prettier": "3.6.2",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.46.4"
   }
 }
