@@ -71,7 +71,10 @@ export class SeatingService {
 
     const updated: Desk = {
       ...existing,
-      ...input,
+      floor: input.floor ?? existing.floor,
+      room: input.room ?? existing.room,
+      type: input.type ?? existing.type,
+      status: input.status ?? existing.status,
       updatedAt: new Date().toISOString(),
     };
 
@@ -105,8 +108,8 @@ export class SeatingService {
     const employee: Employee = {
       id: input.employeeId,
       name: input.employeeName,
-      email: input.employeeEmail,
       createdAt: this.employeesById.get(input.employeeId)?.createdAt ?? now,
+      ...(input.employeeEmail ? { email: input.employeeEmail } : {}),
     };
 
     this.employeesById.set(employee.id, employee);
@@ -133,11 +136,10 @@ export class SeatingService {
 
     this.deskIdByEmployeeId.delete(desk.employeeId);
 
+    const { employeeId: _employeeId, checkedInAt: _checkedInAt, ...deskWithoutOccupancy } = desk;
     const updated: Desk = {
-      ...desk,
+      ...deskWithoutOccupancy,
       status: 'available',
-      employeeId: undefined,
-      checkedInAt: undefined,
       updatedAt: new Date().toISOString(),
     };
 
