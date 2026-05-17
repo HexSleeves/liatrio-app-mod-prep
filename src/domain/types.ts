@@ -7,8 +7,8 @@ export interface Desk {
   room: string;
   type: DeskType;
   status: DeskStatus;
-  employeeId?: string;
-  checkedInAt?: string;
+  employeeId?: string | undefined;
+  checkedInAt?: string | undefined;
   createdAt: string;
   updatedAt: string;
 }
@@ -16,7 +16,7 @@ export interface Desk {
 export interface Employee {
   id: string;
   name: string;
-  email?: string;
+  email?: string | undefined;
   createdAt: string;
 }
 
@@ -24,25 +24,25 @@ export interface CreateDeskInput {
   floor: number;
   room: string;
   type: DeskType;
-  status?: DeskStatus;
+  status?: DeskStatus | undefined;
 }
 
 export interface UpdateDeskInput {
-  floor?: number;
-  room?: string;
-  type?: DeskType;
-  status?: DeskStatus;
+  floor?: number | undefined;
+  room?: string | undefined;
+  type?: DeskType | undefined;
+  status?: DeskStatus | undefined;
 }
 
 export interface CheckInInput {
   employeeId: string;
   employeeName: string;
-  employeeEmail?: string;
+  employeeEmail?: string | undefined;
 }
 
 export interface DeskFilters {
-  floor?: number;
-  room?: string;
-  type?: DeskType;
-  status?: DeskStatus;
+  floor?: number | undefined;
+  room?: string | undefined;
+  type?: DeskType | undefined;
+  status?: DeskStatus | undefined;
 }
