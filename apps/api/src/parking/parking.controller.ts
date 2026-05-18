@@ -1,4 +1,4 @@
-import { Body, Controller, HttpCode, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Post } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiBody,
@@ -7,13 +7,16 @@ import {
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
+  ApiParam,
   ApiTags
 } from '@nestjs/swagger';
 import { ApiErrorDto } from '../common/api-error.dto';
 import {
+  CarLocationResponseDto,
   CheckInDto,
   CheckOutDto,
   CheckOutResponseDto,
+  LicensePlatePathDto,
   ParkingSessionResponseDto
 } from './parking.dto';
 import { ParkingService } from './parking.service';
@@ -96,5 +99,32 @@ export class ParkingController {
   })
   checkOut(@Body() body: CheckOutDto) {
     return this.parkingService.checkOut(body);
+  }
+
+  @Get(':licensePlate')
+  @ApiOperation({
+    summary: 'Look up the active parking session for a license plate',
+    description:
+      'Returns the active session for the given plate plus the full spot/bay/floor location. The plate match is case-insensitive (input is uppercased before lookup). Only active sessions (not yet checked out) are considered.'
+  })
+  @ApiParam({
+    name: 'licensePlate',
+    description: 'License plate to look up. Case-insensitive; 1–16 characters.',
+    example: 'ABC-1234'
+  })
+  @ApiOkResponse({
+    description: 'Active session with nested spot/bay/floor location.',
+    type: CarLocationResponseDto
+  })
+  @ApiBadRequestResponse({
+    description: 'Validation failed (e.g. empty or oversized plate).',
+    type: ApiErrorDto
+  })
+  @ApiNotFoundResponse({
+    description: 'No active session exists for this plate.',
+    type: ApiErrorDto
+  })
+  findByPlate(@Param() params: LicensePlatePathDto) {
+    return this.parkingService.findActiveByPlate(params.licensePlate);
   }
 }

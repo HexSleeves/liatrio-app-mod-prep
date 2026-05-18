@@ -116,7 +116,7 @@ export class SpotsController {
   @ApiOperation({
     summary: 'Manually update the status of a spot',
     description:
-      'Overrides a spot\'s status. Use sparingly — normal check-in/check-out already manages availability. Useful for marking a spot out-of-service or recovering from inconsistent state.'
+      "Overrides a spot's status. Use sparingly — normal check-in/check-out already manages availability. Useful for marking a spot out-of-service or recovering from inconsistent state."
   })
   @ApiParam({
     name: 'id',

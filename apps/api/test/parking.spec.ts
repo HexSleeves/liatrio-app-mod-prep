@@ -261,4 +261,77 @@ describe('Parking flow (e2e)', () => {
         .expect(400);
     });
   });
+
+  describe('license-plate lookup', () => {
+    it('returns the active session with nested spot/bay/floor location', async () => {
+      const { floor, bay, spot } = await seedSingleSpot();
+      const checkIn = await harness
+        .http()
+        .post('/cars/check-in')
+        .send({ licensePlate: 'lookup-1', spotId: spot.id })
+        .expect(201);
+
+      const res = await harness.http().get('/cars/lookup-1').expect(200);
+
+      expect(res.body).toMatchObject({
+        id: checkIn.body.id,
+        licensePlate: 'LOOKUP-1',
+        spot: {
+          id: spot.id,
+          spotNumber: spot.spotNumber,
+          status: 'occupied',
+          bay: {
+            id: bay.id,
+            label: bay.label,
+            floor: {
+              id: floor.id,
+              number: floor.number,
+              label: floor.label
+            }
+          }
+        }
+      });
+      expect(res.body.checkedInAt).toEqual(checkIn.body.checkedInAt);
+    });
+
+    it('matches plates case-insensitively', async () => {
+      const { spot } = await seedSingleSpot();
+      await harness
+        .http()
+        .post('/cars/check-in')
+        .send({ licensePlate: 'abc123', spotId: spot.id })
+        .expect(201);
+
+      const res = await harness.http().get('/cars/AbC123').expect(200);
+      expect(res.body.licensePlate).toBe('ABC123');
+    });
+
+    it('returns 404 when the plate has never been seen', async () => {
+      await seedSingleSpot();
+      await harness.http().get('/cars/UNKNOWN123').expect(404);
+    });
+
+    it('returns 404 once the plate has checked out (active-only)', async () => {
+      const { spot } = await seedSingleSpot();
+      await harness
+        .http()
+        .post('/cars/check-in')
+        .send({ licensePlate: 'closed', spotId: spot.id })
+        .expect(201);
+      await harness
+        .http()
+        .post('/cars/check-out')
+        .send({ licensePlate: 'closed' })
+        .expect(200);
+
+      await harness.http().get('/cars/closed').expect(404);
+    });
+
+    it('rejects oversized plates with 400', async () => {
+      await harness
+        .http()
+        .get(`/cars/${'A'.repeat(17)}`)
+        .expect(400);
+    });
+  });
 });

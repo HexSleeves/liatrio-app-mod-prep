@@ -87,7 +87,7 @@ export const UpdateSpotStatusSchema = z
   );
 export type UpdateSpotStatusInput = z.infer<typeof UpdateSpotStatusSchema>;
 
-const LicensePlateSchema = z
+export const LicensePlateSchema = z
   .string()
   .trim()
   .min(1)
@@ -97,6 +97,13 @@ const LicensePlateSchema = z
     'Vehicle license plate. Stored uppercased; surrounding whitespace is trimmed. 1–16 characters.'
   )
   .meta({ example: 'ABC-1234' });
+
+export const LicensePlatePathSchema = z
+  .object({
+    licensePlate: LicensePlateSchema
+  })
+  .describe('Path parameters for license-plate lookup endpoints.');
+export type LicensePlatePathInput = z.infer<typeof LicensePlatePathSchema>;
 
 export const CheckInSchema = z
   .object({
@@ -221,6 +228,38 @@ export const ParkingSessionResponseSchema = z
   })
   .describe('A parking session, active or closed.');
 export type ParkingSessionResponse = z.infer<typeof ParkingSessionResponseSchema>;
+
+export const CarLocationResponseSchema = z
+  .object({
+    id: z.string().uuid().meta({ example: SESSION_ID_EXAMPLE }),
+    licensePlate: z
+      .string()
+      .meta({ example: 'ABC-1234' })
+      .describe('Plate the active session was opened for (uppercased).'),
+    checkedInAt: IsoDateTime.meta({ example: '2026-05-18T18:30:00.000Z' }),
+    spot: z
+      .object({
+        id: z.string().uuid().meta({ example: SPOT_ID_EXAMPLE }),
+        spotNumber: z.string().meta({ example: '101' }),
+        status: SpotStatusSchema,
+        bay: z
+          .object({
+            id: z.string().uuid().meta({ example: BAY_ID_EXAMPLE }),
+            label: z.string().meta({ example: 'A' }),
+            floor: z.object({
+              id: z.string().uuid().meta({ example: FLOOR_ID_EXAMPLE }),
+              number: z.number().int().nonnegative().meta({ example: 1 }),
+              label: z.string().nullable().meta({ example: 'Ground Level' })
+            })
+          })
+          .describe('Bay (with parent floor) the spot belongs to.')
+      })
+      .describe('Spot the vehicle is currently parked in.')
+  })
+  .describe(
+    'Active parking session for a license plate with full spot/bay/floor location context.'
+  );
+export type CarLocationResponse = z.infer<typeof CarLocationResponseSchema>;
 
 export const FeeBreakdownSchema = z
   .object({
