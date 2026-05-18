@@ -5,6 +5,11 @@ import {
 } from '@nestjs/common';
 import type { CreateSpotInput, SpotResponse, SpotStatus } from '@repo/shared';
 import { and, asc, eq, isNull } from 'drizzle-orm';
+import {
+  PG_FK_VIOLATION,
+  PG_UNIQUE_VIOLATION,
+  pgErrorCode
+} from '../../common/pg-error';
 import { DatabaseService } from '../../database/database.service';
 import { bays, floors, parkingSessions, spots } from '../../database/schema';
 
@@ -17,14 +22,27 @@ export class SpotsService {
   constructor(private readonly database: DatabaseService) {}
 
   async create(input: CreateSpotInput): Promise<SpotResponse> {
-    const [row] = await this.database.db
-      .insert(spots)
-      .values({ bayId: input.bayId, spotNumber: input.spotNumber })
-      .returning();
-    if (!row) {
-      throw new Error('failed to create spot');
+    try {
+      const [row] = await this.database.db
+        .insert(spots)
+        .values({ bayId: input.bayId, spotNumber: input.spotNumber })
+        .returning();
+      if (!row) {
+        throw new Error('failed to create spot');
+      }
+      return this.findById(row.id);
+    } catch (error) {
+      const code = pgErrorCode(error);
+      if (code === PG_UNIQUE_VIOLATION) {
+        throw new ConflictException(
+          `spot ${input.spotNumber} already exists in bay ${input.bayId}`
+        );
+      }
+      if (code === PG_FK_VIOLATION) {
+        throw new NotFoundException(`bay ${input.bayId} not found`);
+      }
+      throw error;
     }
-    return this.findById(row.id);
   }
 
   async list(availableOnly: boolean | undefined): Promise<SpotResponse[]> {

@@ -1,9 +1,8 @@
 import { ConflictException, Injectable } from '@nestjs/common';
 import type { CreateFloorInput } from '@repo/shared';
+import { PG_UNIQUE_VIOLATION, pgErrorCode } from '../../common/pg-error';
 import { DatabaseService } from '../../database/database.service';
 import { floors } from '../../database/schema';
-
-const UNIQUE_VIOLATION = '23505';
 
 @Injectable()
 export class FloorsService {
@@ -17,7 +16,7 @@ export class FloorsService {
         .returning();
       return row;
     } catch (error) {
-      if (isUniqueViolation(error)) {
+      if (pgErrorCode(error) === PG_UNIQUE_VIOLATION) {
         throw new ConflictException(
           `floor number ${input.number} already exists`
         );
@@ -29,13 +28,4 @@ export class FloorsService {
   list() {
     return this.database.db.select().from(floors);
   }
-}
-
-function isUniqueViolation(error: unknown): boolean {
-  return (
-    typeof error === 'object' &&
-    error !== null &&
-    'code' in error &&
-    (error as { code: unknown }).code === UNIQUE_VIOLATION
-  );
 }

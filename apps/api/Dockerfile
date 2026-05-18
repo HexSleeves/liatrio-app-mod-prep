@@ -5,11 +5,12 @@ ARG NODE_VERSION=20
 FROM node:${NODE_VERSION}-alpine AS base
 ENV PNPM_HOME=/pnpm
 ENV PATH=$PNPM_HOME:$PATH
+ENV HUSKY=0
 RUN corepack enable
 WORKDIR /workspace
 
 FROM base AS deps
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml turbo.json ./
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/api/package.json apps/api/
 COPY packages/shared/package.json packages/shared/
 COPY packages/tsconfig/package.json packages/tsconfig/
@@ -18,22 +19,28 @@ RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
     pnpm install --frozen-lockfile
 
 FROM deps AS build
-COPY tsconfig.json eslint.config.mjs ./
+COPY tsconfig.json turbo.json eslint.config.mjs ./
 COPY packages packages
 COPY apps/api apps/api
-RUN pnpm --filter @repo/shared build || true
+RUN pnpm --filter @repo/shared build
 RUN pnpm --filter @repo/api build
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
-    pnpm deploy --filter @repo/api --prod /prod/api
+    pnpm install --frozen-lockfile --prod --ignore-scripts
 
 FROM node:${NODE_VERSION}-alpine AS runtime
 ENV NODE_ENV=production
-WORKDIR /app
-RUN addgroup -S app && adduser -S app -G app
-COPY --from=build --chown=app:app /prod/api/node_modules ./node_modules
-COPY --from=build --chown=app:app /prod/api/package.json ./package.json
-COPY --from=build --chown=app:app /workspace/apps/api/dist ./dist
-USER app
-EXPOSE 3000
 ENV API_PORT=3000
+RUN addgroup -S app && adduser -S app -G app
+WORKDIR /workspace
+COPY --from=build --chown=app:app /workspace/node_modules ./node_modules
+COPY --from=build --chown=app:app /workspace/package.json ./package.json
+COPY --from=build --chown=app:app /workspace/pnpm-workspace.yaml ./pnpm-workspace.yaml
+COPY --from=build --chown=app:app /workspace/apps/api/package.json ./apps/api/package.json
+COPY --from=build --chown=app:app /workspace/apps/api/dist ./apps/api/dist
+COPY --from=build --chown=app:app /workspace/apps/api/drizzle ./apps/api/drizzle
+COPY --from=build --chown=app:app /workspace/packages/shared/package.json ./packages/shared/package.json
+COPY --from=build --chown=app:app /workspace/packages/shared/dist ./packages/shared/dist
+USER app
+WORKDIR /workspace/apps/api
+EXPOSE 3000
 CMD ["node", "dist/main.js"]

@@ -5,11 +5,13 @@ import {
 } from '@nestjs/common';
 import type { CreateBayInput } from '@repo/shared';
 import { eq } from 'drizzle-orm';
+import {
+  PG_FK_VIOLATION,
+  PG_UNIQUE_VIOLATION,
+  pgErrorCode
+} from '../../common/pg-error';
 import { DatabaseService } from '../../database/database.service';
 import { bays } from '../../database/schema';
-
-const UNIQUE_VIOLATION = '23505';
-const FK_VIOLATION = '23503';
 
 @Injectable()
 export class BaysService {
@@ -24,12 +26,12 @@ export class BaysService {
       return row;
     } catch (error) {
       const code = pgErrorCode(error);
-      if (code === UNIQUE_VIOLATION) {
+      if (code === PG_UNIQUE_VIOLATION) {
         throw new ConflictException(
           `bay ${input.label} already exists on this floor`
         );
       }
-      if (code === FK_VIOLATION) {
+      if (code === PG_FK_VIOLATION) {
         throw new NotFoundException(`floor ${input.floorId} not found`);
       }
       throw error;
@@ -45,12 +47,4 @@ export class BaysService {
     }
     return this.database.db.select().from(bays);
   }
-}
-
-function pgErrorCode(error: unknown): string | undefined {
-  if (typeof error === 'object' && error !== null && 'code' in error) {
-    const code = (error as { code: unknown }).code;
-    return typeof code === 'string' ? code : undefined;
-  }
-  return undefined;
 }

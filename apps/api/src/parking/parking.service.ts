@@ -5,10 +5,14 @@ import {
 } from '@nestjs/common';
 import type { CheckInInput, CheckOutInput } from '@repo/shared';
 import { and, asc, eq, isNull } from 'drizzle-orm';
+import {
+  PG_UNIQUE_VIOLATION,
+  pgConstraintName,
+  pgErrorCode
+} from '../common/pg-error';
 import { DatabaseService } from '../database/database.service';
 import { bays, floors, parkingSessions, spots } from '../database/schema';
 
-const UNIQUE_VIOLATION = '23505';
 const ACTIVE_SPOT_CONSTRAINT = 'parking_sessions_active_spot_unique';
 const ACTIVE_PLATE_CONSTRAINT = 'parking_sessions_active_plate_unique';
 
@@ -44,7 +48,7 @@ export class ParkingService {
           .values({ licensePlate: input.licensePlate, spotId: spot.id })
           .returning();
       } catch (error) {
-        if (pgErrorCode(error) === UNIQUE_VIOLATION) {
+        if (pgErrorCode(error) === PG_UNIQUE_VIOLATION) {
           const constraint = pgConstraintName(error);
           if (constraint === ACTIVE_SPOT_CONSTRAINT) {
             throw new ConflictException(`spot ${spot.id} is already occupied`);
@@ -127,28 +131,4 @@ async function lockNextAvailableSpot(
     .limit(1)
     .for('update', { of: spots, skipLocked: true });
   return row?.spot;
-}
-
-function pgErrorCode(error: unknown): string | undefined {
-  if (typeof error === 'object' && error !== null && 'code' in error) {
-    const code = (error as { code: unknown }).code;
-    return typeof code === 'string' ? code : undefined;
-  }
-  return undefined;
-}
-
-function pgConstraintName(error: unknown): string | undefined {
-  if (
-    typeof error === 'object' &&
-    error !== null &&
-    'constraint_name' in error
-  ) {
-    const name = (error as { constraint_name: unknown }).constraint_name;
-    if (typeof name === 'string') return name;
-  }
-  if (typeof error === 'object' && error !== null && 'constraint' in error) {
-    const name = (error as { constraint: unknown }).constraint;
-    if (typeof name === 'string') return name;
-  }
-  return undefined;
 }
