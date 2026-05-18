@@ -1,159 +1,258 @@
-import { INestApplication } from '@nestjs/common';
-import { Test } from '@nestjs/testing';
-import request from 'supertest';
-import { AppModule } from '../src/app.module';
-import { DatabaseService } from '../src/database/database.service';
-import { bays, floors, parkingSessions, spots } from '../src/database/schema';
+import {
+  bootTestApp,
+  seedBay,
+  seedFloor,
+  seedSpot,
+  TestHarness,
+  UNKNOWN_UUID
+} from './test-utils';
 
-describe('Parking (e2e)', () => {
-  let app: INestApplication;
-  let database: DatabaseService;
+describe('Parking flow (e2e)', () => {
+  let harness: TestHarness;
 
   beforeAll(async () => {
-    const moduleRef = await Test.createTestingModule({
-      imports: [AppModule]
-    }).compile();
-
-    app = moduleRef.createNestApplication();
-    await app.init();
-    database = app.get(DatabaseService);
+    harness = await bootTestApp();
   });
 
   beforeEach(async () => {
-    await database.db.delete(parkingSessions);
-    await database.db.delete(spots);
-    await database.db.delete(bays);
-    await database.db.delete(floors);
+    await harness.truncate();
   });
 
   afterAll(async () => {
-    await app.close();
+    await harness.app.close();
   });
 
-  async function seedSpot(spotNumber = 'A01') {
-    const floor = await request(app.getHttpServer())
-      .post('/floors')
-      .send({ number: 1, label: 'Ground' })
-      .expect(201);
-
-    const bay = await request(app.getHttpServer())
-      .post('/bays')
-      .send({ floorId: floor.body.id, label: 'A' })
-      .expect(201);
-
-    const spot = await request(app.getHttpServer())
-      .post('/spots')
-      .send({ bayId: bay.body.id, spotNumber })
-      .expect(201);
-
-    return { floor: floor.body, bay: bay.body, spot: spot.body };
+  async function seedSingleSpot() {
+    const floor = await seedFloor(harness, 1, 'Ground');
+    const bay = await seedBay(harness, floor.id, 'A');
+    const spot = await seedSpot(harness, bay.id, 'A-01');
+    return { floor, bay, spot };
   }
 
-  it('runs the full check-in / check-out flow with nested floor/bay shape', async () => {
-    const server = app.getHttpServer();
-    const { floor, bay, spot } = await seedSpot();
+  describe('explicit check-in / check-out (spotId provided)', () => {
+    it('runs the full check-in → occupied → check-out → available cycle', async () => {
+      const { spot } = await seedSingleSpot();
 
-    expect(spot.floor).toEqual({ id: floor.id, number: 1, label: 'Ground' });
-    expect(spot.bay).toEqual({ id: bay.id, label: 'A' });
-    expect(spot.spotNumber).toBe('A01');
-    expect(spot.status).toBe('available');
+      const before = await harness
+        .http()
+        .get('/spots?available=true')
+        .expect(200);
+      expect(before.body.map((s: { id: string }) => s.id)).toContain(spot.id);
 
-    const availableBefore = await request(server)
-      .get('/spots?available=true')
-      .expect(200);
-    expect(availableBefore.body).toEqual(
-      expect.arrayContaining([expect.objectContaining({ id: spot.id })])
-    );
+      const checkIn = await harness
+        .http()
+        .post('/cars/check-in')
+        .send({ licensePlate: 'abc-123', spotId: spot.id })
+        .expect(201);
+      expect(checkIn.body).toEqual(
+        expect.objectContaining({
+          id: expect.any(String),
+          licensePlate: 'ABC-123',
+          spotId: spot.id,
+          checkedOutAt: null
+        })
+      );
+      expect(checkIn.body.checkedInAt).toBeDefined();
 
-    const checkIn = await request(server)
-      .post('/cars/check-in')
-      .send({ licensePlate: 'abc-123', spotId: spot.id })
-      .expect(201);
-    expect(checkIn.body.licensePlate).toBe('ABC-123');
-    expect(checkIn.body.spotId).toBe(spot.id);
-    expect(checkIn.body.checkedOutAt).toBeNull();
+      const occupied = await harness
+        .http()
+        .get(`/spots/${spot.id}`)
+        .expect(200);
+      expect(occupied.body.status).toBe('occupied');
 
-    const occupied = await request(server).get(`/spots/${spot.id}`).expect(200);
-    expect(occupied.body.status).toBe('occupied');
+      const empty = await harness
+        .http()
+        .get('/spots?available=true')
+        .expect(200);
+      expect(empty.body).toHaveLength(0);
 
-    await request(server)
-      .post('/cars/check-in')
-      .send({ licensePlate: 'XYZ-999', spotId: spot.id })
-      .expect(409);
+      const checkOut = await harness
+        .http()
+        .post('/cars/check-out')
+        .send({ licensePlate: 'abc-123' })
+        .expect(200);
+      expect(checkOut.body.checkedOutAt).not.toBeNull();
+      expect(checkOut.body.spotId).toBe(spot.id);
 
-    const checkOut = await request(server)
-      .post('/cars/check-out')
-      .send({ licensePlate: 'abc-123' })
-      .expect(200);
-    expect(checkOut.body.checkedOutAt).not.toBeNull();
+      const after = await harness.http().get(`/spots/${spot.id}`).expect(200);
+      expect(after.body.status).toBe('available');
+    });
 
-    await request(server)
-      .post('/cars/check-out')
-      .send({ licensePlate: 'abc-123' })
-      .expect(409);
+    it('normalizes license plates to uppercase', async () => {
+      const { spot } = await seedSingleSpot();
+      const res = await harness
+        .http()
+        .post('/cars/check-in')
+        .send({ licensePlate: 'mixed-Case-123', spotId: spot.id })
+        .expect(201);
+      expect(res.body.licensePlate).toBe('MIXED-CASE-123');
+    });
 
-    const afterOut = await request(server).get(`/spots/${spot.id}`).expect(200);
-    expect(afterOut.body.status).toBe('available');
+    it('rejects check-in on an already-occupied spot with 409', async () => {
+      const { spot } = await seedSingleSpot();
+      await harness
+        .http()
+        .post('/cars/check-in')
+        .send({ licensePlate: 'first', spotId: spot.id })
+        .expect(201);
+      await harness
+        .http()
+        .post('/cars/check-in')
+        .send({ licensePlate: 'second', spotId: spot.id })
+        .expect(409);
+    });
+
+    it('rejects check-in for a plate already checked in elsewhere with 409', async () => {
+      const floor = await seedFloor(harness, 1);
+      const bay = await seedBay(harness, floor.id);
+      const s1 = await seedSpot(harness, bay.id, 'A-01');
+      const s2 = await seedSpot(harness, bay.id, 'A-02');
+      await harness
+        .http()
+        .post('/cars/check-in')
+        .send({ licensePlate: 'dup', spotId: s1.id })
+        .expect(201);
+      await harness
+        .http()
+        .post('/cars/check-in')
+        .send({ licensePlate: 'dup', spotId: s2.id })
+        .expect(409);
+    });
+
+    it('returns 404 for check-in on an unknown spot', async () => {
+      await harness
+        .http()
+        .post('/cars/check-in')
+        .send({ licensePlate: 'ghost', spotId: UNKNOWN_UUID })
+        .expect(404);
+    });
+
+    it('rejects invalid check-in payloads with 400', async () => {
+      await harness
+        .http()
+        .post('/cars/check-in')
+        .send({ spotId: UNKNOWN_UUID })
+        .expect(400);
+      await harness
+        .http()
+        .post('/cars/check-in')
+        .send({ licensePlate: 'abc', spotId: 'not-a-uuid' })
+        .expect(400);
+      await harness
+        .http()
+        .post('/cars/check-in')
+        .send({ licensePlate: '', spotId: UNKNOWN_UUID })
+        .expect(400);
+    });
   });
 
-  it('auto-assigns the next available spot when spotId is omitted', async () => {
-    const server = app.getHttpServer();
-    const { spot } = await seedSpot('B07');
+  describe('auto-assign check-in (spotId omitted)', () => {
+    it('assigns the next available spot', async () => {
+      const { spot } = await seedSingleSpot();
+      const res = await harness
+        .http()
+        .post('/cars/check-in')
+        .send({ licensePlate: 'auto-1' })
+        .expect(201);
+      expect(res.body.spotId).toBe(spot.id);
+    });
 
-    const checkIn = await request(server)
-      .post('/cars/check-in')
-      .send({ licensePlate: 'AUTO-1' })
-      .expect(201);
-    expect(checkIn.body.spotId).toBe(spot.id);
+    it('returns 409 with a clear message when the garage is full', async () => {
+      const { spot } = await seedSingleSpot();
+      await harness
+        .http()
+        .post('/cars/check-in')
+        .send({ licensePlate: 'first' })
+        .expect(201);
 
-    const exhausted = await request(server)
-      .post('/cars/check-in')
-      .send({ licensePlate: 'AUTO-2' })
-      .expect(409);
-    expect(exhausted.body.message).toMatch(/no available parking spots/i);
+      const full = await harness
+        .http()
+        .post('/cars/check-in')
+        .send({ licensePlate: 'second' })
+        .expect(409);
+      expect(full.body.message).toMatch(/no available parking spots/i);
+
+      const stillOccupied = await harness
+        .http()
+        .get(`/spots/${spot.id}`)
+        .expect(200);
+      expect(stillOccupied.body.status).toBe('occupied');
+    });
+
+    it('respects ordering: floor.number, bay.label, spot.spotNumber', async () => {
+      const f1 = await seedFloor(harness, 1, 'Ground');
+      const f2 = await seedFloor(harness, 2, 'Second');
+      const f1b = await seedBay(harness, f1.id, 'B');
+      const f1a = await seedBay(harness, f1.id, 'A');
+      const f2a = await seedBay(harness, f2.id, 'A');
+      // Insert in scrambled order; auto-assign should pick floor 1 / bay A / 01 first.
+      await seedSpot(harness, f2a.id, '99');
+      const expected = await seedSpot(harness, f1a.id, '01');
+      await seedSpot(harness, f1b.id, '50');
+
+      const res = await harness
+        .http()
+        .post('/cars/check-in')
+        .send({ licensePlate: 'order-1' })
+        .expect(201);
+      expect(res.body.spotId).toBe(expected.id);
+    });
   });
 
-  it('PATCH /spots/:id closes an active session when forced to available', async () => {
-    const server = app.getHttpServer();
-    const { spot } = await seedSpot();
+  describe('check-out', () => {
+    it('returns 409 when the plate has no active session', async () => {
+      await harness
+        .http()
+        .post('/cars/check-out')
+        .send({ licensePlate: 'never-checked-in' })
+        .expect(409);
+    });
 
-    await request(server)
-      .post('/cars/check-in')
-      .send({ licensePlate: 'PATCH-1', spotId: spot.id })
-      .expect(201);
+    it('returns 409 on double check-out (same plate twice in a row)', async () => {
+      const { spot } = await seedSingleSpot();
+      await harness
+        .http()
+        .post('/cars/check-in')
+        .send({ licensePlate: 'twice', spotId: spot.id })
+        .expect(201);
+      await harness
+        .http()
+        .post('/cars/check-out')
+        .send({ licensePlate: 'twice' })
+        .expect(200);
+      await harness
+        .http()
+        .post('/cars/check-out')
+        .send({ licensePlate: 'twice' })
+        .expect(409);
+    });
 
-    const patched = await request(server)
-      .patch(`/spots/${spot.id}`)
-      .send({ status: 'available' })
-      .expect(200);
-    expect(patched.body.status).toBe('available');
+    it('allows a plate to check in again after a clean check-out', async () => {
+      const { spot } = await seedSingleSpot();
+      await harness
+        .http()
+        .post('/cars/check-in')
+        .send({ licensePlate: 'cycle', spotId: spot.id })
+        .expect(201);
+      await harness
+        .http()
+        .post('/cars/check-out')
+        .send({ licensePlate: 'cycle' })
+        .expect(200);
+      await harness
+        .http()
+        .post('/cars/check-in')
+        .send({ licensePlate: 'cycle', spotId: spot.id })
+        .expect(201);
+    });
 
-    const reCheck = await request(server)
-      .post('/cars/check-in')
-      .send({ licensePlate: 'PATCH-2', spotId: spot.id })
-      .expect(201);
-    expect(reCheck.body.licensePlate).toBe('PATCH-2');
-  });
-
-  it('PATCH /spots/:id refuses manual transition to occupied', async () => {
-    const server = app.getHttpServer();
-    const { spot } = await seedSpot();
-
-    await request(server)
-      .patch(`/spots/${spot.id}`)
-      .send({ status: 'occupied' })
-      .expect(409);
-  });
-
-  it('rejects invalid payloads with 400', async () => {
-    await request(app.getHttpServer())
-      .post('/floors')
-      .send({ number: 'not-a-number' })
-      .expect(400);
-
-    await request(app.getHttpServer())
-      .post('/spots')
-      .send({ bayId: 'not-a-uuid', spotNumber: 'A01' })
-      .expect(400);
+    it('rejects invalid check-out payloads with 400', async () => {
+      await harness.http().post('/cars/check-out').send({}).expect(400);
+      await harness
+        .http()
+        .post('/cars/check-out')
+        .send({ licensePlate: '' })
+        .expect(400);
+    });
   });
 });

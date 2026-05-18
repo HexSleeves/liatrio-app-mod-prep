@@ -21,6 +21,9 @@ module.exports = {
     ]
   },
   testEnvironment: 'node',
+  // e2e suites share one Postgres database; run serially so beforeEach truncates
+  // don't race with another suite's seeded rows.
+  maxWorkers: 1,
   moduleNameMapper: {
     '^@repo/shared(/.*)?$': '<rootDir>/../../packages/shared/src/index.ts',
     '^(\\.{1,2}/.*)\\.js$': '$1'
