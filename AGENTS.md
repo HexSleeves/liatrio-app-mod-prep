@@ -2,7 +2,7 @@
 
 ## Commands
 
-- Use Node 20 with Corepack; CI runs `corepack enable`, `pnpm install --frozen-lockfile`, then `pnpm check`.
+- Use Node 24 with Corepack; CI runs `corepack enable`, `pnpm install --frozen-lockfile`, then `pnpm check`.
 - Root scripts delegate to Turbo: `pnpm dev`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, `pnpm format`, `pnpm clean`.
 - `pnpm check` is the final gate and runs `lint -> typecheck -> test -> build`.
 - Focus a package with filters, e.g. `pnpm --filter @repo/api test`, `pnpm --filter @repo/api test -- parking.spec.ts`, or `pnpm --filter @repo/api test -- -t "auto-assigns"`.
