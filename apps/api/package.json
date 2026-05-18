@@ -11,7 +11,7 @@
     "test:ci": "jest --coverage --coverageReporters=text --coverageReporters=lcov --coverageReporters=json-summary",
     "lint": "eslint \"{src,test}/**/*.ts\"",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "format": "prettier --write .",
+    "format": "prettier --check .",
     "clean": "rm -rf dist",
     "db:generate": "drizzle-kit generate --config ./src/database/drizzle.config.ts",
     "db:migrate": "drizzle-kit migrate --config ./src/database/drizzle.config.ts",

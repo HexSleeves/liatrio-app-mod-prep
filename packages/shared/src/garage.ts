@@ -140,7 +140,9 @@ export const ListSpotsQuerySchema = z
         'Filter results by availability. "true" returns only free spots, "false" returns only occupied spots, omit for all.'
       )
       .meta({ example: 'true' })
-      .transform((value) => (value === undefined ? undefined : value === 'true'))
+      .transform((value) =>
+        value === undefined ? undefined : value === 'true'
+      )
   })
   .describe('Query parameters for GET /spots.');
 export type ListSpotsQuery = z.infer<typeof ListSpotsQuerySchema>;
@@ -227,7 +229,9 @@ export const ParkingSessionResponseSchema = z
       .meta({ example: null })
   })
   .describe('A parking session, active or closed.');
-export type ParkingSessionResponse = z.infer<typeof ParkingSessionResponseSchema>;
+export type ParkingSessionResponse = z.infer<
+  typeof ParkingSessionResponseSchema
+>;
 
 export const CarLocationResponseSchema = z
   .object({
