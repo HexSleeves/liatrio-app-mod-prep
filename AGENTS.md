@@ -1,47 +1,37 @@
 # AGENTS.md
 
-## Monorepo conventions
+## Commands
 
-- Keep this repository a generalized monorepo scaffold, not an interview domain exercise.
-- Use Turborepo task orchestration from root scripts.
-- Prefer workspace dependencies (`workspace:*`) for internal packages.
+- Use Node 20 with Corepack; CI runs `corepack enable`, `pnpm install --frozen-lockfile`, then `pnpm check`.
+- Root scripts delegate to Turbo: `pnpm dev`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, `pnpm format`, `pnpm clean`.
+- `pnpm check` is the final gate and runs `lint -> typecheck -> test -> build`.
+- Focus a package with filters, e.g. `pnpm --filter @repo/api test`, `pnpm --filter @repo/api test -- parking.spec.ts`, or `pnpm --filter @repo/api test -- -t "auto-assigns"`.
 
-## Coding standards
+## Workspace Shape
 
-- TypeScript strict mode is required.
-- Keep backend controllers thin and place logic in services/modules.
-- Keep frontend state in focused stores/hooks.
-- Reuse shared contracts from `@repo/shared`.
+- `pnpm-workspace.yaml` only includes direct `apps/*` and `packages/*`; do not assume nested `package.json` files are workspace packages.
+- Current workspaces are `@repo/api`, `@repo/shared`, `@repo/tsconfig`, and `@repo/eslint-config`; use `workspace:*` for internal dependencies.
+- Put cross-app contracts in `packages/shared/src` and export them from `packages/shared/src/index.ts`.
 
-## Backend feature guidelines
+## API
 
-- Add modules under `apps/api/src/<feature>`.
-- Expose typed DTOs and validate at request boundaries.
-- Keep config and environment handling centralized.
+- Nest entrypoint is `apps/api/src/main.ts`; `AppModule` wires global config, global Zod validation, database, health, garage, and parking modules.
+- Keep controllers thin. Add request DTOs beside controllers and put behavior in services under `apps/api/src/<feature>`.
+- Config comes from root `.env`/process env through `apps/api/src/config/env.ts`; defaults cover `API_PORT`, `CORS_ORIGIN`, and `DATABASE_URL`.
+- Swagger is served by the API at `/docs`, with JSON at `/docs/json` and YAML at `/docs/yaml`.
 
-## Frontend feature guidelines
+## Database
 
-- Add reusable UI in `apps/web/src/components`.
-- Place API calls in `apps/web/src/lib`.
-- Place global/client state in `apps/web/src/stores`.
+- Drizzle schema lives in `apps/api/src/database/schema`; generated migrations live in `apps/api/drizzle`.
+- Start local Postgres with `docker compose up -d postgres`, then apply migrations with `pnpm --filter @repo/api db:migrate`.
+- Generate migrations with `pnpm --filter @repo/api db:generate`; `drizzle.config.ts` requires `DATABASE_URL` and loads root `.env`.
 
-## Shared types guidelines
+## Testing Notes
 
-- Add cross-app types to `packages/shared/src`.
-- Export all shared contracts via `packages/shared/src/index.ts`.
+- API Jest tests are e2e-style and use the real `DatabaseService`; Postgres and migrated tables must exist before `pnpm --filter @repo/api test`.
+- `@repo/shared` has a placeholder test script; do not treat root `pnpm test` as coverage for packages without real test commands.
 
-## Verification required before committing
+## Gotchas
 
-Run from repo root:
-
-1. `pnpm install`
-2. `pnpm typecheck` (or run individually during development)
-3. `pnpm lint` (or run individually during development)
-4. `pnpm test` (or run individually during development)
-5. `pnpm build` (or run individually during development)
-6. `pnpm check` (runs steps 2-5 sequentially as final verification before committing)
-
-## Guardrails
-
-- Do not reintroduce desk-seating/problem-specific implementation code.
-- Keep docs and scripts aligned with current monorepo behavior.
+- Trust executable config over prose if paths disagree. For example, a frontend must live under a direct `apps/*` directory to be included in the pnpm workspace and Docker `--filter @repo/web` commands.
+- Do not edit generated output or caches such as `dist`, `build`, `.turbo`, or `node_modules`.

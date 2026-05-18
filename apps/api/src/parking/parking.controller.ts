@@ -1,25 +1,23 @@
 import { Body, Controller, HttpCode, Post } from '@nestjs/common';
-import {
-  CheckInSchema,
-  CheckOutSchema,
-  type CheckInInput,
-  type CheckOutInput
-} from '@repo/shared';
-import { ZodValidationPipe } from '../common/zod-validation.pipe';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { CheckInDto, CheckOutDto } from './parking.dto';
 import { ParkingService } from './parking.service';
 
+@ApiTags('parking')
 @Controller('cars')
 export class ParkingController {
   constructor(private readonly parkingService: ParkingService) {}
 
   @Post('check-in')
-  checkIn(@Body(new ZodValidationPipe(CheckInSchema)) body: CheckInInput) {
+  @ApiOperation({ summary: 'Check a car into a parking spot' })
+  checkIn(@Body() body: CheckInDto) {
     return this.parkingService.checkIn(body);
   }
 
   @Post('check-out')
   @HttpCode(200)
-  checkOut(@Body(new ZodValidationPipe(CheckOutSchema)) body: CheckOutInput) {
+  @ApiOperation({ summary: 'Check a car out of its parking spot' })
+  checkOut(@Body() body: CheckOutDto) {
     return this.parkingService.checkOut(body);
   }
 }

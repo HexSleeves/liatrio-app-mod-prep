@@ -3,5 +3,5 @@
   "compilerOptions": {
     "rootDir": "src"
   },
-  "exclude": ["test", "dist", "**/*spec.ts"]
+  "exclude": ["test", "dist", "**/*spec.ts", "src/database/web"]
 }

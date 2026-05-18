@@ -1,51 +1,139 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
-import type { CreateSpotInput, SpotStatus } from '@repo/shared';
-import { eq } from 'drizzle-orm';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException
+} from '@nestjs/common';
+import type { CreateSpotInput, SpotResponse, SpotStatus } from '@repo/shared';
+import { and, asc, eq, isNull } from 'drizzle-orm';
 import { DatabaseService } from '../../database/database.service';
-import { spots } from '../../database/schema';
+import { bays, floors, parkingSessions, spots } from '../../database/schema';
+
+type DbExecutor =
+  | DatabaseService['db']
+  | Parameters<Parameters<DatabaseService['db']['transaction']>[0]>[0];
 
 @Injectable()
 export class SpotsService {
   constructor(private readonly database: DatabaseService) {}
 
-  async create(input: CreateSpotInput) {
+  async create(input: CreateSpotInput): Promise<SpotResponse> {
     const [row] = await this.database.db
       .insert(spots)
       .values({ bayId: input.bayId, spotNumber: input.spotNumber })
       .returning();
-    return row;
+    if (!row) {
+      throw new Error('failed to create spot');
+    }
+    return this.findById(row.id);
   }
 
-  async list(availableOnly: boolean | undefined) {
-    if (availableOnly) {
-      return this.database.db
+  async list(availableOnly: boolean | undefined): Promise<SpotResponse[]> {
+    const rows = await this.baseSelect(this.database.db)
+      .where(availableOnly ? eq(spots.status, 'available') : undefined)
+      .orderBy(asc(floors.number), asc(bays.label), asc(spots.spotNumber));
+    return rows.map(toSpotResponse);
+  }
+
+  async findById(id: string): Promise<SpotResponse> {
+    const [row] = await this.baseSelect(this.database.db).where(
+      eq(spots.id, id)
+    );
+    if (!row) {
+      throw new NotFoundException(`spot ${id} not found`);
+    }
+    return toSpotResponse(row);
+  }
+
+  async updateStatus(id: string, status: SpotStatus): Promise<SpotResponse> {
+    return this.database.db.transaction(async (tx) => {
+      const [spot] = await tx
         .select()
         .from(spots)
-        .where(eq(spots.status, 'available'));
-    }
-    return this.database.db.select().from(spots);
+        .where(eq(spots.id, id))
+        .for('update');
+      if (!spot) {
+        throw new NotFoundException(`spot ${id} not found`);
+      }
+
+      const [activeSession] = await tx
+        .select()
+        .from(parkingSessions)
+        .where(
+          and(
+            eq(parkingSessions.spotId, id),
+            isNull(parkingSessions.checkedOutAt)
+          )
+        )
+        .for('update');
+
+      if (status === 'occupied') {
+        throw new ConflictException(
+          'manual transition to occupied is not allowed; use POST /cars/check-in'
+        );
+      }
+
+      if (activeSession) {
+        await tx
+          .update(parkingSessions)
+          .set({ checkedOutAt: new Date() })
+          .where(eq(parkingSessions.id, activeSession.id));
+      }
+
+      await tx.update(spots).set({ status }).where(eq(spots.id, id));
+
+      const [row] = await this.baseSelect(tx).where(eq(spots.id, id));
+      if (!row) {
+        throw new NotFoundException(`spot ${id} not found`);
+      }
+      return toSpotResponse(row);
+    });
   }
 
-  async findById(id: string) {
-    const [row] = await this.database.db
-      .select()
+  private baseSelect(tx: DbExecutor) {
+    return tx
+      .select({
+        id: spots.id,
+        spotNumber: spots.spotNumber,
+        status: spots.status,
+        createdAt: spots.createdAt,
+        bayId: bays.id,
+        bayLabel: bays.label,
+        floorId: floors.id,
+        floorNumber: floors.number,
+        floorLabel: floors.label
+      })
       .from(spots)
-      .where(eq(spots.id, id));
-    if (!row) {
-      throw new NotFoundException(`spot ${id} not found`);
-    }
-    return row;
+      .innerJoin(bays, eq(bays.id, spots.bayId))
+      .innerJoin(floors, eq(floors.id, bays.floorId));
   }
+}
 
-  async updateStatus(id: string, status: SpotStatus) {
-    const [row] = await this.database.db
-      .update(spots)
-      .set({ status })
-      .where(eq(spots.id, id))
-      .returning();
-    if (!row) {
-      throw new NotFoundException(`spot ${id} not found`);
+type SpotJoinRow = {
+  id: string;
+  spotNumber: string;
+  status: SpotStatus;
+  createdAt: Date;
+  bayId: string;
+  bayLabel: string;
+  floorId: string;
+  floorNumber: number;
+  floorLabel: string | null;
+};
+
+function toSpotResponse(row: SpotJoinRow): SpotResponse {
+  return {
+    id: row.id,
+    spotNumber: row.spotNumber,
+    status: row.status,
+    createdAt: row.createdAt.toISOString(),
+    bay: {
+      id: row.bayId,
+      label: row.bayLabel
+    },
+    floor: {
+      id: row.floorId,
+      number: row.floorNumber,
+      label: row.floorLabel
     }
-    return row;
-  }
+  };
 }

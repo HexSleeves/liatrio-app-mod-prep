@@ -4,11 +4,17 @@ import {
   NotFoundException
 } from '@nestjs/common';
 import type { CheckInInput, CheckOutInput } from '@repo/shared';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, asc, eq, isNull } from 'drizzle-orm';
 import { DatabaseService } from '../database/database.service';
-import { parkingSessions, spots } from '../database/schema';
+import { bays, floors, parkingSessions, spots } from '../database/schema';
 
 const UNIQUE_VIOLATION = '23505';
+const ACTIVE_SPOT_CONSTRAINT = 'parking_sessions_active_spot_unique';
+const ACTIVE_PLATE_CONSTRAINT = 'parking_sessions_active_plate_unique';
+
+type DbTx = Parameters<Parameters<DatabaseService['db']['transaction']>[0]>[0];
+
+type LockedSpot = typeof spots.$inferSelect;
 
 @Injectable()
 export class ParkingService {
@@ -16,17 +22,40 @@ export class ParkingService {
 
   async checkIn(input: CheckInInput) {
     return this.database.db.transaction(async (tx) => {
-      const [spot] = await tx
-        .select()
-        .from(spots)
-        .where(eq(spots.id, input.spotId))
-        .for('update');
+      const spot = input.spotId
+        ? await lockSpotById(tx, input.spotId)
+        : await lockNextAvailableSpot(tx);
 
       if (!spot) {
-        throw new NotFoundException(`spot ${input.spotId} not found`);
+        if (input.spotId) {
+          throw new NotFoundException(`spot ${input.spotId} not found`);
+        }
+        throw new ConflictException('no available parking spots');
       }
+
       if (spot.status === 'occupied') {
-        throw new ConflictException(`spot ${input.spotId} is already occupied`);
+        throw new ConflictException(`spot ${spot.id} is already occupied`);
+      }
+
+      let session;
+      try {
+        [session] = await tx
+          .insert(parkingSessions)
+          .values({ licensePlate: input.licensePlate, spotId: spot.id })
+          .returning();
+      } catch (error) {
+        if (pgErrorCode(error) === UNIQUE_VIOLATION) {
+          const constraint = pgConstraintName(error);
+          if (constraint === ACTIVE_SPOT_CONSTRAINT) {
+            throw new ConflictException(`spot ${spot.id} is already occupied`);
+          }
+          if (constraint === ACTIVE_PLATE_CONSTRAINT) {
+            throw new ConflictException(
+              `license plate ${input.licensePlate} is already checked in`
+            );
+          }
+        }
+        throw error;
       }
 
       await tx
@@ -34,20 +63,7 @@ export class ParkingService {
         .set({ status: 'occupied' })
         .where(eq(spots.id, spot.id));
 
-      try {
-        const [session] = await tx
-          .insert(parkingSessions)
-          .values({ licensePlate: input.licensePlate, spotId: spot.id })
-          .returning();
-        return session;
-      } catch (error) {
-        if (pgErrorCode(error) === UNIQUE_VIOLATION) {
-          throw new ConflictException(
-            `license plate ${input.licensePlate} is already checked in`
-          );
-        }
-        throw error;
-      }
+      return session;
     });
   }
 
@@ -86,10 +102,53 @@ export class ParkingService {
   }
 }
 
+async function lockSpotById(
+  tx: DbTx,
+  spotId: string
+): Promise<LockedSpot | undefined> {
+  const [spot] = await tx
+    .select()
+    .from(spots)
+    .where(eq(spots.id, spotId))
+    .for('update');
+  return spot;
+}
+
+async function lockNextAvailableSpot(
+  tx: DbTx
+): Promise<LockedSpot | undefined> {
+  const [row] = await tx
+    .select({ spot: spots })
+    .from(spots)
+    .innerJoin(bays, eq(bays.id, spots.bayId))
+    .innerJoin(floors, eq(floors.id, bays.floorId))
+    .where(eq(spots.status, 'available'))
+    .orderBy(asc(floors.number), asc(bays.label), asc(spots.spotNumber))
+    .limit(1)
+    .for('update', { of: spots, skipLocked: true });
+  return row?.spot;
+}
+
 function pgErrorCode(error: unknown): string | undefined {
   if (typeof error === 'object' && error !== null && 'code' in error) {
     const code = (error as { code: unknown }).code;
     return typeof code === 'string' ? code : undefined;
+  }
+  return undefined;
+}
+
+function pgConstraintName(error: unknown): string | undefined {
+  if (
+    typeof error === 'object' &&
+    error !== null &&
+    'constraint_name' in error
+  ) {
+    const name = (error as { constraint_name: unknown }).constraint_name;
+    if (typeof name === 'string') return name;
+  }
+  if (typeof error === 'object' && error !== null && 'constraint' in error) {
+    const name = (error as { constraint: unknown }).constraint;
+    if (typeof name === 'string') return name;
   }
   return undefined;
 }

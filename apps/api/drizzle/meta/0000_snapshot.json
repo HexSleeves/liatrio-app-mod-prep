@@ -1,5 +1,5 @@
 {
-  "id": "fa08cd3f-6491-487e-bf02-7bcc9dbd87e3",
+  "id": "4601702b-8393-4613-9d47-46ae2e74c45b",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -210,6 +210,22 @@
           "columns": [
             {
               "expression": "license_plate",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"parking_sessions\".\"checked_out_at\" IS NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "parking_sessions_active_spot_unique": {
+          "name": "parking_sessions_active_spot_unique",
+          "columns": [
+            {
+              "expression": "spot_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"

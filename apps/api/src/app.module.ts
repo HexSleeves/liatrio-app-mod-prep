@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import { APP_PIPE } from '@nestjs/core';
+import { ZodValidationPipe } from 'nestjs-zod';
 import appConfig from './config/app.config';
 import { DatabaseModule } from './database/database.module';
 import { GarageModule } from './garage/garage.module';
@@ -13,6 +15,7 @@ import { ParkingModule } from './parking/parking.module';
     HealthModule,
     GarageModule,
     ParkingModule
-  ]
+  ],
+  providers: [{ provide: APP_PIPE, useClass: ZodValidationPipe }]
 })
 export class AppModule {}

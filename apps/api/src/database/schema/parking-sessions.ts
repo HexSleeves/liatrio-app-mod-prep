@@ -24,6 +24,9 @@ export const parkingSessions = pgTable(
   (table) => [
     uniqueIndex('parking_sessions_active_plate_unique')
       .on(table.licensePlate)
+      .where(sql`${table.checkedOutAt} IS NULL`),
+    uniqueIndex('parking_sessions_active_spot_unique')
+      .on(table.spotId)
       .where(sql`${table.checkedOutAt} IS NULL`)
   ]
 );

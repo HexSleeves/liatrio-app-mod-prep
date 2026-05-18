@@ -35,4 +35,5 @@ CREATE TABLE "parking_sessions" (
 ALTER TABLE "bays" ADD CONSTRAINT "bays_floor_id_floors_id_fk" FOREIGN KEY ("floor_id") REFERENCES "public"."floors"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "spots" ADD CONSTRAINT "spots_bay_id_bays_id_fk" FOREIGN KEY ("bay_id") REFERENCES "public"."bays"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "parking_sessions" ADD CONSTRAINT "parking_sessions_spot_id_spots_id_fk" FOREIGN KEY ("spot_id") REFERENCES "public"."spots"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-CREATE UNIQUE INDEX "parking_sessions_active_plate_unique" ON "parking_sessions" USING btree ("license_plate") WHERE "parking_sessions"."checked_out_at" IS NULL;
+CREATE UNIQUE INDEX "parking_sessions_active_plate_unique" ON "parking_sessions" USING btree ("license_plate") WHERE "parking_sessions"."checked_out_at" IS NULL;--> statement-breakpoint
+CREATE UNIQUE INDEX "parking_sessions_active_spot_unique" ON "parking_sessions" USING btree ("spot_id") WHERE "parking_sessions"."checked_out_at" IS NULL;

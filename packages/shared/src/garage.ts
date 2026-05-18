@@ -35,7 +35,7 @@ const LicensePlateSchema = z
 
 export const CheckInSchema = z.object({
   licensePlate: LicensePlateSchema,
-  spotId: z.string().uuid()
+  spotId: z.string().uuid().optional()
 });
 export type CheckInInput = z.infer<typeof CheckInSchema>;
 
@@ -73,10 +73,18 @@ export type BayResponse = {
 
 export type SpotResponse = {
   id: string;
-  bayId: string;
   spotNumber: string;
   status: SpotStatus;
   createdAt: string;
+  bay: {
+    id: string;
+    label: string;
+  };
+  floor: {
+    id: string;
+    number: number;
+    label: string | null;
+  };
 };
 
 export type ParkingSessionResponse = {

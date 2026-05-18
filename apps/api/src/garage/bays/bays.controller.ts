@@ -1,26 +1,22 @@
 import { Body, Controller, Get, Post, Query } from '@nestjs/common';
-import {
-  CreateBaySchema,
-  ListBaysQuerySchema,
-  type CreateBayInput,
-  type ListBaysQuery
-} from '@repo/shared';
-import { ZodValidationPipe } from '../../common/zod-validation.pipe';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { BaysService } from './bays.service';
+import { CreateBayDto, ListBaysQueryDto } from './bays.dto';
 
+@ApiTags('bays')
 @Controller('bays')
 export class BaysController {
   constructor(private readonly baysService: BaysService) {}
 
   @Post()
-  create(@Body(new ZodValidationPipe(CreateBaySchema)) body: CreateBayInput) {
+  @ApiOperation({ summary: 'Create a bay on a floor' })
+  create(@Body() body: CreateBayDto) {
     return this.baysService.create(body);
   }
 
   @Get()
-  list(
-    @Query(new ZodValidationPipe(ListBaysQuerySchema)) query: ListBaysQuery
-  ) {
+  @ApiOperation({ summary: 'List bays, optionally filtered by floor' })
+  list(@Query() query: ListBaysQueryDto) {
     return this.baysService.list(query.floorId);
   }
 }

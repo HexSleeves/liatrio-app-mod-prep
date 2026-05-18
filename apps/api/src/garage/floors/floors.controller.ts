@@ -1,20 +1,21 @@
 import { Body, Controller, Get, Post } from '@nestjs/common';
-import { CreateFloorSchema, type CreateFloorInput } from '@repo/shared';
-import { ZodValidationPipe } from '../../common/zod-validation.pipe';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { FloorsService } from './floors.service';
+import { CreateFloorDto } from './floors.dto';
 
+@ApiTags('floors')
 @Controller('floors')
 export class FloorsController {
   constructor(private readonly floorsService: FloorsService) {}
 
   @Post()
-  create(
-    @Body(new ZodValidationPipe(CreateFloorSchema)) body: CreateFloorInput
-  ) {
+  @ApiOperation({ summary: 'Create a floor' })
+  create(@Body() body: CreateFloorDto) {
     return this.floorsService.create(body);
   }
 
   @Get()
+  @ApiOperation({ summary: 'List all floors' })
   list() {
     return this.floorsService.list();
   }
