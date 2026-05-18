@@ -10,7 +10,8 @@ export class DatabaseService implements OnModuleDestroy {
   readonly db: PostgresJsDatabase<typeof schema>;
 
   constructor(private readonly configService: ConfigService) {
-    const connectionString = this.configService.getOrThrow<string>('databaseUrl');
+    const connectionString =
+      this.configService.getOrThrow<string>('databaseUrl');
 
     this.client = postgres(connectionString, { max: 10 });
     this.db = drizzle(this.client, { schema });
