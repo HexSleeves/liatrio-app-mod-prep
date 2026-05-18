@@ -6,6 +6,7 @@ FROM node:${NODE_VERSION}-alpine AS base
 ENV PNPM_HOME=/pnpm
 ENV PATH=$PNPM_HOME:$PATH
 ENV HUSKY=0
+ENV CI=true
 RUN corepack enable
 WORKDIR /workspace
 
@@ -36,9 +37,11 @@ COPY --from=build --chown=app:app /workspace/node_modules ./node_modules
 COPY --from=build --chown=app:app /workspace/package.json ./package.json
 COPY --from=build --chown=app:app /workspace/pnpm-workspace.yaml ./pnpm-workspace.yaml
 COPY --from=build --chown=app:app /workspace/apps/api/package.json ./apps/api/package.json
+COPY --from=build --chown=app:app /workspace/apps/api/node_modules ./apps/api/node_modules
 COPY --from=build --chown=app:app /workspace/apps/api/dist ./apps/api/dist
 COPY --from=build --chown=app:app /workspace/apps/api/drizzle ./apps/api/drizzle
 COPY --from=build --chown=app:app /workspace/packages/shared/package.json ./packages/shared/package.json
+COPY --from=build --chown=app:app /workspace/packages/shared/node_modules ./packages/shared/node_modules
 COPY --from=build --chown=app:app /workspace/packages/shared/dist ./packages/shared/dist
 USER app
 WORKDIR /workspace/apps/api
