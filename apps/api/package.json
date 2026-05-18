@@ -8,6 +8,7 @@
     "build": "nest build",
     "start": "node dist/main.js",
     "test": "jest",
+    "test:ci": "jest --coverage --coverageReporters=text --coverageReporters=lcov --coverageReporters=json-summary",
     "lint": "eslint \"{src,test}/**/*.ts\"",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "format": "prettier --check .",
@@ -18,14 +19,14 @@
   },
   "dependencies": {
     "@nestjs/common": "11.1.21",
-    "@nestjs/config": "4.0.2",
+    "@nestjs/config": "4.0.4",
     "@nestjs/core": "11.1.21",
     "@nestjs/platform-express": "11.1.21",
     "@nestjs/swagger": "^11.4.3",
     "@repo/shared": "workspace:*",
-    "drizzle-orm": "^0.44.2",
+    "drizzle-orm": "^0.45.2",
     "nestjs-zod": "^5.4.0",
-    "postgres": "^3.4.7",
+    "postgres": "^3.4.9",
     "reflect-metadata": "0.2.2",
     "rxjs": "7.8.2",
     "zod": "^4.4.3"
@@ -37,13 +38,13 @@
     "@types/jest": "30.0.0",
     "@types/node": "24.10.1",
     "@types/supertest": "6.0.3",
-    "drizzle-kit": "^0.31.7",
+    "drizzle-kit": "^0.31.10",
     "eslint": "9.39.1",
-    "jest": "30.2.0",
-    "prettier": "3.6.2",
-    "supertest": "7.1.4",
-    "ts-jest": "29.4.5",
+    "jest": "30.4.2",
+    "prettier": "3.8.3",
+    "supertest": "7.2.2",
+    "ts-jest": "29.4.9",
     "typescript": "6.0.3",
-    "typescript-eslint": "8.46.4"
+    "typescript-eslint": "8.59.4"
   }
 }

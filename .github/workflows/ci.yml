@@ -101,7 +101,7 @@ jobs:
       - name: Apply migrations
         run: pnpm --filter @repo/api db:migrate
       - name: Run tests with coverage
-        run: pnpm --filter @repo/api test -- --coverage --coverageReporters=text --coverageReporters=lcov --coverageReporters=json-summary
+        run: pnpm --filter @repo/api test:ci
       - name: Enforce coverage threshold
         run: node .github/scripts/check-coverage.mjs apps/api/coverage/coverage-summary.json 60
       - uses: actions/upload-artifact@v4
