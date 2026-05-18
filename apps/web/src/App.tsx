@@ -11,7 +11,7 @@ export default function App() {
   useEffect(() => {
     fetchHealth()
       .then(setHealth)
-      .catch((err: ApiError) => setError(err.message));
+      .catch((err: ApiError) => setError(err.message.toString()));
   }, []);
 
   return (

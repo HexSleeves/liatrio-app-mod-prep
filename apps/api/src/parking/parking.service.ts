@@ -10,8 +10,10 @@ import {
   pgConstraintName,
   pgErrorCode
 } from '../common/pg-error';
+import { env } from '../config/env';
 import { DatabaseService } from '../database/database.service';
 import { bays, floors, parkingSessions, spots } from '../database/schema';
+import { calculateFee } from './rate';
 
 const ACTIVE_SPOT_CONSTRAINT = 'parking_sessions_active_spot_unique';
 const ACTIVE_PLATE_CONSTRAINT = 'parking_sessions_active_plate_unique';
@@ -96,12 +98,24 @@ export class ParkingService {
         .where(eq(parkingSessions.id, session.id))
         .returning();
 
+      if (!updated || !updated.checkedOutAt) {
+        throw new ConflictException(
+          `failed to finalize check-out for session ${session.id}`
+        );
+      }
+
       await tx
         .update(spots)
         .set({ status: 'available' })
         .where(eq(spots.id, session.spotId));
 
-      return updated;
+      const fee = calculateFee(
+        updated.checkedInAt,
+        updated.checkedOutAt,
+        env.HOURLY_RATE_CENTS
+      );
+
+      return { ...updated, fee };
     });
   }
 }

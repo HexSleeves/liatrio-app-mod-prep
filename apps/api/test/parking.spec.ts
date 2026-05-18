@@ -73,6 +73,12 @@ describe('Parking flow (e2e)', () => {
         .expect(200);
       expect(checkOut.body.checkedOutAt).not.toBeNull();
       expect(checkOut.body.spotId).toBe(spot.id);
+      expect(checkOut.body.fee).toEqual({
+        durationMinutes: expect.any(Number),
+        billedHours: 1,
+        ratePerHourCents: 250,
+        amountCents: 250
+      });
 
       const after = await harness.http().get(`/spots/${spot.id}`).expect(200);
       expect(after.body.status).toBe('available');

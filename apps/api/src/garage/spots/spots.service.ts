@@ -73,28 +73,24 @@ export class SpotsService {
         throw new NotFoundException(`spot ${id} not found`);
       }
 
-      const [activeSession] = await tx
-        .select()
-        .from(parkingSessions)
-        .where(
-          and(
-            eq(parkingSessions.spotId, id),
-            isNull(parkingSessions.checkedOutAt)
+      if (status === 'available') {
+        const [activeSession] = await tx
+          .select()
+          .from(parkingSessions)
+          .where(
+            and(
+              eq(parkingSessions.spotId, id),
+              isNull(parkingSessions.checkedOutAt)
+            )
           )
-        )
-        .for('update');
+          .for('update');
 
-      if (status === 'occupied') {
-        throw new ConflictException(
-          'manual transition to occupied is not allowed; use POST /cars/check-in'
-        );
-      }
-
-      if (activeSession) {
-        await tx
-          .update(parkingSessions)
-          .set({ checkedOutAt: new Date() })
-          .where(eq(parkingSessions.id, activeSession.id));
+        if (activeSession) {
+          await tx
+            .update(parkingSessions)
+            .set({ checkedOutAt: new Date() })
+            .where(eq(parkingSessions.id, activeSession.id));
+        }
       }
 
       await tx.update(spots).set({ status }).where(eq(spots.id, id));

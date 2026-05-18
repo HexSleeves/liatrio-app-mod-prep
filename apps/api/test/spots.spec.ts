@@ -125,15 +125,16 @@ describe('Spots (e2e)', () => {
   });
 
   describe('PATCH /spots/:id (admin status override)', () => {
-    it('refuses manual transition to occupied even with no active session', async () => {
+    it('marks an available spot occupied without an active session', async () => {
       const floor = await seedFloor(harness, 1);
       const bay = await seedBay(harness, floor.id);
       const spot = await seedSpot(harness, bay.id);
-      await harness
+      const patched = await harness
         .http()
         .patch(`/spots/${spot.id}`)
         .send({ status: 'occupied' })
-        .expect(409);
+        .expect(200);
+      expect(patched.body.status).toBe('occupied');
     });
 
     it('marks an available spot available (no-op) successfully', async () => {
