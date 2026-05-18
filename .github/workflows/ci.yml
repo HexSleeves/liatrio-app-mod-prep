@@ -6,14 +6,149 @@ on:
   pull_request:
     branches: [main]
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: '20'
+  TURBO_TELEMETRY_DISABLED: '1'
+  HUSKY: '0'
+
 jobs:
-  check:
+  lint:
+    name: Lint
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
-      - uses: actions/setup-node@v6
+      - uses: ./.github/actions/setup
+      - uses: actions/cache@v4
         with:
-          node-version: 20
-      - run: corepack enable
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm check
+          path: .turbo
+          key: turbo-lint-${{ github.sha }}
+          restore-keys: turbo-lint-
+      - run: pnpm lint
+
+  typecheck:
+    name: Typecheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/setup
+      - uses: actions/cache@v4
+        with:
+          path: .turbo
+          key: turbo-typecheck-${{ github.sha }}
+          restore-keys: turbo-typecheck-
+      - run: pnpm typecheck
+
+  format:
+    name: Format Check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/setup
+      - run: pnpm format
+
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/setup
+      - uses: actions/cache@v4
+        with:
+          path: .turbo
+          key: turbo-build-${{ github.sha }}
+          restore-keys: turbo-build-
+      - run: pnpm build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: api-dist
+          path: apps/api/dist
+          retention-days: 7
+          if-no-files-found: error
+
+  test-api:
+    name: API Tests (Postgres)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: app
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d app"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/app
+      API_PORT: '3000'
+      CORS_ORIGIN: http://localhost:5173
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/setup
+      - name: Seed .env for drizzle.config.ts
+        run: cp .env.example .env
+      - name: Apply migrations
+        run: pnpm --filter @repo/api db:migrate
+      - name: Run tests with coverage
+        run: pnpm --filter @repo/api test -- --coverage --coverageReporters=text --coverageReporters=lcov --coverageReporters=json-summary
+      - name: Enforce coverage threshold
+        run: node .github/scripts/check-coverage.mjs apps/api/coverage/coverage-summary.json 60
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: api-coverage
+          path: apps/api/coverage
+          retention-days: 14
+          if-no-files-found: warn
+
+  migration-drift:
+    name: Drizzle Migration Drift
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/app
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/setup
+      - name: Seed .env for drizzle.config.ts
+        run: cp .env.example .env
+      - name: Generate migrations
+        run: pnpm --filter @repo/api db:generate
+      - name: Check for drift
+        run: bash .github/scripts/check-migration-drift.sh
+
+  audit:
+    name: Dependency Audit
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/setup
+      - run: pnpm audit --audit-level=high --prod
+
+  ci-success:
+    name: CI Success
+    if: always()
+    needs:
+      - lint
+      - typecheck
+      - format
+      - build
+      - test-api
+      - migration-drift
+    runs-on: ubuntu-latest
+    env:
+      NEEDS_JSON: ${{ toJSON(needs) }}
+    steps:
+      - uses: actions/checkout@v6
+      - run: node .github/scripts/check-needs.mjs
