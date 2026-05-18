@@ -33,6 +33,7 @@
 ## Verification required before committing
 
 Run from repo root:
+
 1. `pnpm install`
 2. `pnpm typecheck` (or run individually during development)
 3. `pnpm lint` (or run individually during development)
